@@ -5,7 +5,8 @@
 <title>Yesenia Rewards</title>
 <meta name="description" content="App de clientas: puntos, sellos y canjes.">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#501f11">
+<meta name="theme-color" content="#fbf7f2">
+<meta name="color-scheme" content="light">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Yesenia">
@@ -73,6 +74,15 @@ main.still>*{animation:none}
 dialog[open]{animation:pop .38s cubic-bezier(.22,1,.36,1)}
 dialog[open]::backdrop{animation:fade .3s ease}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,dialog::backdrop{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+/* adaptación a pantallas */
+html{background:var(--bg)}
+.big{font-size:clamp(40px,13vw,56px)}
+.top h1{font-size:clamp(24px,8vw,30px)}
+.wtop h2{font-size:clamp(24px,8vw,30px)}
+.wmid{flex-wrap:wrap}.wmid .chip.tap{margin-left:auto}
+dialog{max-height:88vh;max-height:88dvh}
+@media(max-width:359px){main{padding-left:14px;padding-right:14px}.wallet{padding:18px 16px 16px}.qa{font-size:14px}}
+@media(min-width:700px){main{max-width:520px;padding-top:28px}nav{width:min(500px,calc(100% - 24px))}}
 </style>
 </head>
 <body>
