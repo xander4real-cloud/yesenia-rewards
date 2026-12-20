@@ -111,6 +111,27 @@ function redTable(){const r=redRows();return r.length?`<table><thead><tr><th>Có
 const cliRows=()=>{const q=filt.cli.trim().toLowerCase();return cache.cli.filter(u=>!q||(u.name+' '+(u.email||'')).toLowerCase().includes(q))};
 function cliTable(){const r=cliRows();return r.length?`<table><thead><tr><th>Nombre</th><th>Correo</th><th>Nivel</th><th class="num">Puntos</th><th class="num">Acumulados</th><th class="num">Sellos</th><th>Alta</th><th></th></tr></thead><tbody>${r.map(u=>`<tr><td><b>${esc(u.name||'Sin nombre')}</b></td><td>${esc(u.email||'')}</td><td>${level(u,C)[0]}</td><td class="num">${u.pts}</td><td class="num">${u.total}</td><td class="num">${u.stamps}</td><td>${day(u.created_at)}</td><td><div class="acts">${abtn('ficha',u.id,'Ficha')}${abtn('adjust',u.id,'Ajustar')}</div></td></tr>`).join('')}</tbody></table>`:'<p class="empty">No hay clientas con ese filtro.</p>'}
 
+// ---------- reglas: formulario, vista previa y guardado ----------
+let exAmt='120';
+const rf=(id,l,v,type,unit,help,extra='')=>`<label>${l}<span class="inp"><input id="${id}" type="${type}" value="${esc(v)}" ${extra}>${unit?`<span class="unit">${unit}</span>`:''}</span>${help?`<span class="help">${help}</span>`:''}</label>`;
+function readRules(){
+const n=k=>Math.max(1,Math.round(+$(k).value)||C[k]);
+return{rate:n('rate'),goal:Math.min(n('goal'),12),gold:n('gold'),diamond:n('diamond'),stamp_prize:$('stamp_prize').value.trim()||C.stamp_prize}}
+function updRules(){
+if(!$('rules'))return;
+const r=readRules(),amt=Math.max(0,+$('ex').value||0),base=Math.round(amt*r.rate),fmt=n=>n.toLocaleString('en-US'),mult=t=>level({total:t},r)[1];
+exAmt=$('ex').value;
+const reach=t=>{if(base<=0)return '';let tot=0,n=0;while(tot<t&&n<999){tot+=Math.round(base*mult(tot));n++}return n>=999?'Más de 999 facturas':`≈ ${n} factura${n>1?'s':''} de ${money(amt).replace('.00','')}`};
+$('pv').innerHTML=`<p class="pt">Esta factura suma (aprox.)</p>${[['silk','Silk',0],['gold','Gold',r.gold],['diamond','Diamond',r.diamond]].map(([c,nm,t])=>`<div class="prow"><span><i class="dot ${c}"></i>Melena ${nm}</span><b>${fmt(Math.round(base*mult(t)))} pts</b></div>`).join('')}<p class="pt" style="margin-top:18px">Sellos</p><p>Con ${r.goal} sellos la clienta gana: <b>${esc(r.stamp_prize)}</b></p>`;
+$('rg').textContent=reach(r.gold);$('rd').textContent=reach(r.diamond);
+$('sr').innerHTML=Array.from({length:r.goal},(_,i)=>i===r.goal-1?`<span class="prize" title="Premio">${ico('premios',18)}</span>`:`<span>${i+1}</span>`).join('');
+const dirty=['rate','goal','gold','diamond','stamp_prize'].some(k=>k==='stamp_prize'?r[k]!==C[k]:r[k]!==+C[k]),bad=r.diamond<=r.gold;
+$('lvwarn').textContent=bad?'Diamond debe pedir más puntos que Gold.':'';
+$('sbar').classList.toggle('dirty',dirty);
+$('dirty').textContent=dirty?'Tienes cambios sin guardar':'Todo guardado';
+$('savebtn').disabled=!dirty||bad}
+function toast(t){const e=document.createElement('div');e.className='toast';e.setAttribute('role','status');e.textContent=t;document.body.append(e);setTimeout(()=>e.remove(),2600)}
+
 // ---------- vistas ----------
 const views={
 async resumen(){
@@ -149,8 +170,25 @@ cache.prz=await ok(sb.from('prizes').select('*').order('cost'));
 return `<div class="head"><h1>Premios</h1><div class="tools"><button class="btn primary" data-a="edit" data-id="">+ Agregar premio</button></div></div><div class="panel">${cache.prz.length?`<table><thead><tr><th>Premio</th><th class="num">Puntos</th><th>Visible para clientas</th><th></th></tr></thead><tbody>${cache.prz.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td class="num">${p.cost}</td><td>${p.active?'Sí':'No (oculto)'}</td><td><div class="acts">${abtn('edit',p.id,'Editar')}${abtn('del',p.id,'Borrar','danger')}</div></td></tr>`).join('')}</tbody></table>`:'<p class="empty">Todavía no hay premios.</p>'}</div>`},
 
 async ajustes(){
-const c=C;
-return `<div class="head"><h1>Reglas</h1></div><div class="box2" style="max-width:560px">${field('rate','Puntos por cada USD',c.rate,'number')}${field('goal','Sellos para el premio (máximo 12)',c.goal,'number')}${field('stamp_prize','Premio de sellos',c.stamp_prize)}${field('gold','Puntos acumulados para Gold',c.gold,'number')}${field('diamond','Puntos acumulados para Diamond',c.diamond,'number')}${E}${btn('cfg','','Guardar reglas')}</div>`},
+const c=C,m=t=>level({total:t},c)[1];
+return `<div class="head"><h1>Reglas</h1></div>
+<div id="rules"><div class="rules"><div class="col">
+<div class="box2"><h3>Puntos</h3><p class="sub">Lo que gana la clienta por cada factura que escanea.</p>
+${rf('rate','Puntos por cada USD',c.rate,'number','pts / USD','Se multiplica por el total de la factura. Gold y Diamond ganan un extra.','min="1" step="1"')}</div>
+<div class="box2"><h3>Sellos</h3><p class="sub">Cada factura escaneada da un sello. Al completarlos, la clienta canjea un premio.</p>
+${rf('goal','Sellos para el premio',c.goal,'number','sellos','Máximo 12.','min="1" max="12" step="1"')}
+${rf('stamp_prize','Premio de sellos',c.stamp_prize,'text','','Lo que recibe al completar todos los sellos.','maxlength="80"')}
+<div class="stampsrow" id="sr" role="img" aria-label="Meta de sellos"></div></div>
+<div class="box2"><h3>Niveles</h3><p class="sub">La clienta sube de nivel con los puntos que acumula en total. Cada nivel multiplica los puntos que gana.</p>
+<div class="steps">
+<div class="step silk"><div class="sh"><span>Melena Silk</span><b class="mult">x${m(0)}</b></div><p class="from">Nivel de inicio</p><p class="help">Toda clienta nueva empieza aquí.</p></div>
+<div class="step gold"><div class="sh"><span>Melena Gold</span><b class="mult">x${m(c.gold)}</b></div>${rf('gold','Puntos acumulados para Gold',c.gold,'number','pts','','min="1" step="1"')}<p class="help" id="rg"></p></div>
+<div class="step diamond"><div class="sh"><span>Melena Diamond</span><b class="mult">x${m(c.diamond)}</b></div>${rf('diamond','Puntos acumulados para Diamond',c.diamond,'number','pts','','min="1" step="1"')}<p class="help" id="rd"></p></div>
+</div><p class="err" id="lvwarn" role="alert"></p></div></div>
+<div class="prev box2"><h3>Vista previa</h3><p class="sub">Se actualiza mientras escribes.</p>
+<label>Factura de ejemplo<span class="inp"><input id="ex" type="number" min="0" step="1" value="${esc(exAmt)}"><span class="unit">USD</span></span></label>
+<div id="pv"></div></div></div>
+<div class="savebar" id="sbar"><div><b id="dirty">Todo guardado</b>${E}</div><button class="btn primary" id="savebtn" data-a="cfg" disabled>Guardar reglas</button></div></div>`},
 
 async actividad(){
 cache.act=await ok(sb.from('activity_log').select('*').order('created_at',{ascending:false}).limit(300));
@@ -168,7 +206,7 @@ if(P.role!=='admin')return paintDenied();
 let body;
 try{body=await views[tab]()}catch(e){body=`<p class="err">Error: ${esc(e.message||e)}</p>`}
 $('app').innerHTML=shell(body);
-if(tab==='facturas'&&sub==='nueva')updTotals()}
+if(tab==='facturas'&&sub==='nueva')updTotals();if(tab==='ajustes')updRules()}
 async function load(){
 const {data:{session}}=await sb.auth.getSession();
 if(!session){P=null;return render()}
@@ -239,9 +277,10 @@ await ok(id?sb.from('prizes').update({name,cost,active}).eq('id',id):sb.from('pr
 if(a==='del')modal(`<h2>¿Borrar este premio?</h2><p class="soft">Las clientas dejarán de verlo. Los canjes ya hechos no se afectan.</p>${btn('delyes',id,'Borrar premio')}`,'Cancelar');
 if(a==='delyes'){await ok(sb.from('prizes').delete().eq('id',id));$('dlg').close();await render()}
 // reglas
-if(a==='cfg'){const n=k=>Math.max(1,Math.round(+val(k))||C[k]),g=Math.min(n('goal'),12),gold=n('gold'),diamond=n('diamond');
-if(diamond<=gold)return err('Diamond debe pedir más puntos que Gold.');
-C=await ok(sb.from('settings').update({rate:n('rate'),goal:g,gold,diamond,stamp_prize:val('stamp_prize')||C.stamp_prize}).eq('id',1).select().single());await render();say('Reglas guardadas')}
+if(a==='cfg'){const r=readRules();
+if(r.diamond<=r.gold)return err('Diamond debe pedir más puntos que Gold.');
+t.disabled=true;
+C=await ok(sb.from('settings').update(r).eq('id',1).select().single());await render();toast('Reglas guardadas')}
 // exportar
 if(a==='csvinv')csv(`facturas-${stamp()}.csv`,['N°','Código','Fecha','Clienta','Servicios','Subtotal','Descuento','Total','Pago','Estado','Escaneada por','Puntos'],invRows().map(v=>[v.n,v.id,when(v.created_at),v.customer,v.svc,v.subtotal,v.discount,v.amt,PAY[v.pay_method]||'',st(v)[1],v.used?.name||'',v.pts_awarded??'']));
 if(a==='csvcli')csv(`clientas-${stamp()}.csv`,['Nombre','Correo','Nivel','Puntos','Acumulados','Sellos','Alta'],cliRows().map(u=>[u.name,u.email||'',level(u,C)[0],u.pts,u.total,u.stamps,day(u.created_at)]));
@@ -252,5 +291,6 @@ if(a==='csvact')csv(`actividad-${stamp()}.csv`,['Fecha','Quién','Acción','Deta
 document.addEventListener('input',e=>{
 const f=e.target.dataset&&e.target.dataset.f;
 if(f){filt[f]=e.target.value;const fn={inv:invTable,st:invTable,cli:cliTable,red:redTable}[f];if(fn&&$('tbl'))$('tbl').innerHTML=fn();return}
+if(e.target.closest&&e.target.closest('#rules')){err('');updRules();return}
 if(e.target.closest&&e.target.closest('#invform')&&draft)updTotals()});
 load();
