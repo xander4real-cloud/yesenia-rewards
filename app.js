@@ -36,7 +36,7 @@ const showNav=!!P&&!isAdmin();
 paint(h,showNav?['inicio','premios','scan','sellos','cuenta']:[],tab,showNav,(isAdmin()?'a':'c')+tab+(P?1:0));
 }
 async function claim(text){
-const m=/^DEVOLIA:(F-\w+)/.exec(text||'');
+const m=/^DEVOLIA:(F-[^:\s]+)/.exec((text||'').trim());
 if(!m)return say('QR no válido','Usa el QR impreso en tu factura.');
 try{const r=await rpc('claim_invoice',{p_id:m[1]});await load();say(`Sumaste ${r.points} puntos`,'Y un sello nuevo.')}
 catch(e){say('No se pudo sumar',esc(e.message))}
@@ -62,20 +62,59 @@ if(a==='logout'){await sb.auth.signOut();P=null;render()}
 if(a==='install'){if(installEv){installEv.prompt();await installEv.userChoice;installEv=null;render()}
 else say('Instala la app en tu iPhone','Toca el botón Compartir (el cuadro con la flecha hacia arriba) y elige “Añadir a pantalla de inicio”.')}
 if(a==='bell')modal(`<h2>Actividad reciente</h2>${log.map(l=>item(esc(l.label),(l.delta>0?'+':'')+l.delta+' puntos')).join('')||none('Aún no hay movimientos.')}`);
-if(a==='scan')modal(`<h2>Escanear factura</h2><label class="pill wide">Tomar foto del QR<input id="cam" type="file" accept="image/*" capture="environment" hidden></label>`);
+if(a==='scan'){modal(scanHtml());startScan()}
+if(a==='codeyes'){const c=val('code').replace(/\s/g,'');if(!c)return err('Escribe el código de tu factura.');stopScan();$('dlg').close();claim('DEVOLIA:'+c)}
 if(a==='redeem'){const p=prizes.find(x=>x.id==id);if(p&&P.pts>=p.cost)modal(`<h2>¿Canjear este premio?</h2><p>${esc(p.name)}<br><b>${p.cost} puntos</b></p>${btn('redeemyes',id,'Sí, canjear')}`,'Cancelar')}
 if(a==='redeemyes'){$('dlg').close();await redeem('redeem_prize',{p_id:+id})}
 if(a==='stamp'&&P.stamps>=C.goal)modal(`<h2>¿Canjear tus sellos?</h2><p>${esc(C.stamp_prize)}</p>${btn('stampyes','','Sí, canjear')}`,'Cancelar');
 if(a==='stampyes'){$('dlg').close();await redeem('redeem_stamps',{})}
 }catch(x){say('No se pudo completar',esc(x.message||x))}
 });
-document.addEventListener('change',e=>{
+// ---------- lector de QR: cámara en vivo + foto ----------
+let stream=null,raf=0,scanning=false;
+const scanMsg=t=>{if($('scanmsg'))$('scanmsg').textContent=t};
+function stopScan(){scanning=false;cancelAnimationFrame(raf);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+$('dlg').addEventListener('close',stopScan);
+const scanHtml=()=>`<h2>Escanear factura</h2><div class="cam"><video id="vid" playsinline muted></video><i class="frame"></i></div><p class="soft" id="scanmsg">Apunta la cámara al QR de tu factura.</p><label class="pill wide">Tomar o elegir una foto<input id="cam" type="file" accept="image/*" hidden></label>${field('code','¿No lee? Escribe el código de tu factura','')}${E}${btn('codeyes','','Usar código').replace('pill','pill wide')}`;
+const makeDet=()=>{try{return 'BarcodeDetector' in window?new BarcodeDetector({formats:['qr_code']}):null}catch(e){return null}};
+async function startScan(){
+const v=$('vid');if(!v)return;
+if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return scanMsg('Este navegador no permite usar la cámara aquí. Usa una foto.');
+try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false})}
+catch(e){return scanMsg('No se pudo abrir la cámara. Revisa el permiso del navegador o usa una foto.')}
+if(!$('vid')||!$('dlg').open){stopScan();return}
+v.srcObject=stream;try{await v.play()}catch(e){}
+const det=makeDet(),cv=document.createElement('canvas'),x=cv.getContext('2d',{willReadFrequently:true});
+let last=0,busy=false;scanning=true;
+const tick=async t=>{
+if(!scanning)return;raf=requestAnimationFrame(tick);
+if(busy||t-last<120||v.readyState<2||!v.videoWidth)return;
+busy=true;last=t;let text=null;
+try{if(det){const r=await det.detect(v);if(r[0])text=r[0].rawValue}
+if(!text&&window.jsQR){const k=Math.min(1,800/Math.max(v.videoWidth,v.videoHeight));cv.width=Math.round(v.videoWidth*k);cv.height=Math.round(v.videoHeight*k);x.drawImage(v,0,0,cv.width,cv.height);const r=jsQR(x.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height);if(r)text=r.data}}catch(e){}
+busy=false;
+if(!scanning||!text)return;
+if(/^DEVOLIA:/.test(text)){stopScan();$('dlg').close();claim(text)}else scanMsg('Ese QR no es de una factura de Yesenia.')};
+raf=requestAnimationFrame(tick)}
+// foto: prueba varios tamaños, porque una foto grande reducida de más deja el QR ilegible
+async function decodeImage(file){
+const url=URL.createObjectURL(file);
+const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url}).finally(()=>URL.revokeObjectURL(url));
+const det=makeDet();
+if(det){try{const r=await det.detect(img);if(r[0])return r[0].rawValue}catch(e){}}
+if(!window.jsQR)throw new Error('lector');
+for(const max of [2400,1600,1000,640]){
+const k=Math.min(1,max/Math.max(img.width,img.height)),w=Math.round(img.width*k),h=Math.round(img.height*k),cv=document.createElement('canvas');
+cv.width=w;cv.height=h;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,w,h);
+const r=jsQR(x.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'attemptBoth'});if(r)return r.data}
+return null}
+document.addEventListener('change',async e=>{
 if(e.target.id!=='cam'||!e.target.files[0])return;
-const img=new Image(),url=URL.createObjectURL(e.target.files[0]);
-img.onload=()=>{URL.revokeObjectURL(url);if(!window.jsQR)return say('No se pudo cargar el lector','Revisa tu conexión a internet e inténtalo de nuevo.');const k=Math.min(1,1000/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=img.width*k;cv.height=img.height*k;const x=cv.getContext('2d');x.drawImage(img,0,0,cv.width,cv.height);
-const r=jsQR(x.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height);r?claim(r.data):say('No encontré un QR','Toma la foto más cerca y con buena luz.')};
-img.onerror=()=>{URL.revokeObjectURL(url);say('No pude abrir la foto','Intenta de nuevo.')};
-img.src=url;
+const f=e.target.files[0];e.target.value='';stopScan();scanMsg('Leyendo la foto…');
+try{const t=await decodeImage(f);
+if(!t)return say('No encontré un QR','Acerca la cámara al QR, con buena luz y sin reflejos. También puedes escribir el código de tu factura.');
+$('dlg').close();claim(t)}
+catch(x){say(x.message==='lector'?'No se pudo cargar el lector':'No pude abrir la foto',x.message==='lector'?'Revisa tu conexión a internet e inténtalo de nuevo.':'Intenta de nuevo.')}
 });
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;if(P&&tab==='cuenta')render()});
 addEventListener('appinstalled',()=>{installEv=null;if(P&&tab==='cuenta')render()});

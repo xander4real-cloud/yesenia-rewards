@@ -59,7 +59,7 @@ ${d.items.map((it,i)=>`<tr><td><input class="in-n" value="${esc(it.name)}" place
 ${E}<button class="pill" data-a="invoice" data-id="">Generar factura con QR</button></div></div>`}
 
 // ---------- detalle e impresión ----------
-function qrSvg(v){try{const g=qrcode(0,'M');g.addData(`DEVOLIA:${v.id}:${v.amt}`);g.make();return g.createSvgTag(4,0)}catch(e){return ''}}
+function qrSvg(v){try{const g=qrcode(0,'M');g.addData(`DEVOLIA:${v.id}:${v.amt}`);g.make();return g.createSvgTag(4)}catch(e){return ''}}
 function itemRows(v){return (v.items||[]).map(i=>`<tr><td>${esc(i.name)}</td><td class="num">${esc(i.qty)}</td><td class="num">${money(i.price)}</td><td class="num">${money(i.qty*i.price)}</td></tr>`).join('')}
 function showInv(v){
 if(!v)return;lastInv=v;
@@ -87,7 +87,7 @@ h1{font-weight:400;font-size:30px;margin:0}.top{display:flex;justify-content:spa
 .top small{display:block;letter-spacing:.14em;color:#8c5a3c;font:600 11px Arial,sans-serif;margin-top:4px}.meta{text-align:right;font:14px Arial,sans-serif}
 table{width:100%;border-collapse:collapse;font:14px Arial,sans-serif;margin:14px 0}th{text-align:left;border-bottom:1px solid #2d110a;padding:8px 6px}td{padding:8px 6px;border-bottom:1px solid #e6d8ca}.n{text-align:right}
 .tot{margin-left:auto;width:260px;font:14px Arial,sans-serif}.tot div{display:flex;justify-content:space-between;padding:4px 0}.tot .t{border-top:2px solid #501f11;margin-top:6px;padding-top:8px;font-size:18px;font-weight:700}
-.qr{text-align:center;margin-top:30px;font:13px Arial,sans-serif;color:#8c5a3c}.qr svg{width:170px;height:auto}
+.qr{text-align:center;margin-top:30px;font:13px Arial,sans-serif;color:#8c5a3c}.qr svg{width:210px;height:auto}
 .void{position:absolute;top:300px;left:0;right:0;text-align:center;font:700 90px Arial,sans-serif;color:#b3261e22;transform:rotate(-18deg)}
 .foot{margin-top:36px;text-align:center;font:12px Arial,sans-serif;color:#8c5a3c}
 </style></head><body>
