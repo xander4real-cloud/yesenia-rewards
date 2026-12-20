@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <title>Yesenia Rewards</title>
 <meta name="description" content="App de clientas: puntos, sellos y canjes.">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#501f11">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Yesenia">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -70,5 +78,6 @@ dialog[open]::backdrop{animation:fade .3s ease}
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script src="shared.js"></script>
 <script src="app.js"></script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))</script>
 </body>
 </html>

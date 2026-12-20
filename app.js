@@ -1,12 +1,15 @@
 // App de clientas · Yesenia Rewards. El panel de administración vive en admin.html
-let P=null,C=null,tab='inicio',mode='login',prizes=[],log=[],reds=[];
+let P=null,C=null,tab='inicio',mode='login',prizes=[],log=[],reds=[],installEv=null;
+// Instalación como app (PWA): Android ofrece un aviso propio; en iPhone solo se explica el paso manual
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const canInstall=()=>!standalone()&&(!!installEv||/iphone|ipad|ipod/i.test(navigator.userAgent));
 const isAdmin=()=>P&&P.role==='admin';
 const client={
 inicio(u){const c=C,next=u.total<c.gold?c.gold:u.total<c.diamond?c.diamond:0,nextName=u.total<c.gold?'Melena Gold':'Melena Diamond',[n]=level(u,c),code='#VY-'+String(u.id).slice(0,4).toUpperCase(),first=esc((u.name||'').split(' ')[0]),q=(attr,t,k)=>`<button class="qa" ${attr}><span>${ico(k,24)}</span>${t}</button>`;
 return `<header class="top"><span class="avatar">${esc((u.name||'?')[0].toUpperCase())}</span><div><p class="eyebrow">YESENIA VARGAS SALON ✦</p><h1>Hola, ${first} ✨</h1></div><button class="bell" data-a="bell" aria-label="Actividad reciente">${ico('bell')}</button></header><section class="wallet"><div class="wtop"><div><p class="eyebrow">YESENIA VARGAS · EXTENSIONES</p><h2>Yesenia Rewards</h2></div><span class="chip">${ico('crown',18)}${n}</span></div><div class="wmid"><div><p class="lbl">Balance acumulado</p><p class="big">${u.pts.toLocaleString('en-US')} <small>PUNTOS</small></p></div>${btn('scan','',ico('scan',20)+'Escanear factura').replace('pill','chip tap')}</div><div class="wnext"><span>${next?`Próximo nivel: <b>${nextName}</b>`:'<b>Nivel máximo</b>'}</span><span>${next?`${next-u.total} pts restantes`:''}</span></div><div class="bar"><i style="width:${next?Math.min(100,u.total/next*100):100}%"></i></div><div class="wfoot"><span>${ico('clock',18)}Válidos para servicios &amp; retoques</span><b>${code}</b></div></section><div class="quick">${q('data-a="scan"','Escanear','scan')}${q('data-tab="sellos"','Sellos','sellos')}${q('data-tab="premios"','Canjear','premios')}</div><h3>Actividad</h3>${log.map(l=>item(esc(l.label),(l.delta>0?'+':'')+l.delta+' puntos')).join('')||none('Escanea tu primera factura para sumar puntos.')}`},
 premios(u){return `<h1>Premios</h1>${none(`Tienes ${u.pts} puntos`)}${prizes.map(p=>item(esc(p.name),p.cost+' puntos',btn('redeem',p.id,'Canjear',u.pts<p.cost))).join('')}<h3>Mis canjes</h3>${reds.map(r=>item(esc(r.name),`${r.id} · ${r.state}`)).join('')||none('Aún no has canjeado premios.')}`},
 sellos(u){const g=C.goal;return `<h1>Mis sellos</h1>${none(`Una factura, un sello. Con ${g} ganas: ${esc(C.stamp_prize)}.`)}<div class="stamps">${Array.from({length:g},(_,i)=>i<u.stamps?`<span class="on" style="--k:${i}"><i class="mark"></i></span>`:`<span>${i+1}</span>`).join('')}</div>${btn('stamp','',`Canjear (${Math.min(u.stamps,g)}/${g})`,u.stamps<g).replace('pill','pill wide')}`},
-cuenta(u){return `<h1>Mi cuenta</h1>${item(esc(u.name),esc(u.email||''))}${btn('logout','','Cerrar sesión')}`}
+cuenta(u){return `<h1>Mi cuenta</h1>${item(esc(u.name),esc(u.email||''))}${canInstall()?item('Instala la app','Ábrela desde tu pantalla de inicio, como cualquier otra app.',btn('install','','Instalar')):''}${btn('logout','','Cerrar sesión')}`}
 };
 // Si una cuenta de administración entra aquí, se le indica dónde está su panel
 const adminNotice=()=>`<h1>Cuenta de administración</h1>${none('El panel de administración está en una página aparte y se usa desde una computadora.')}<br><a class="pill wide" href="/admin" style="text-decoration:none">Ir al panel de administración</a>${btn('logout','','Cerrar sesión').replace('pill','pill wide')}`;
@@ -56,6 +59,8 @@ if(r.error)return err(r.error.message);
 if(!r.data.session)return say('Revisa tu correo','Te enviamos un enlace para confirmar tu cuenta.');
 tab='inicio';await load()}
 if(a==='logout'){await sb.auth.signOut();P=null;render()}
+if(a==='install'){if(installEv){installEv.prompt();await installEv.userChoice;installEv=null;render()}
+else say('Instala la app en tu iPhone','Toca el botón Compartir (el cuadro con la flecha hacia arriba) y elige “Añadir a pantalla de inicio”.')}
 if(a==='bell')modal(`<h2>Actividad reciente</h2>${log.map(l=>item(esc(l.label),(l.delta>0?'+':'')+l.delta+' puntos')).join('')||none('Aún no hay movimientos.')}`);
 if(a==='scan')modal(`<h2>Escanear factura</h2><label class="pill wide">Tomar foto del QR<input id="cam" type="file" accept="image/*" capture="environment" hidden></label>`);
 if(a==='redeem'){const p=prizes.find(x=>x.id==id);if(p&&P.pts>=p.cost)modal(`<h2>¿Canjear este premio?</h2><p>${esc(p.name)}<br><b>${p.cost} puntos</b></p>${btn('redeemyes',id,'Sí, canjear')}`,'Cancelar')}
@@ -72,4 +77,6 @@ const r=jsQR(x.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height);r?c
 img.onerror=()=>{URL.revokeObjectURL(url);say('No pude abrir la foto','Intenta de nuevo.')};
 img.src=url;
 });
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;if(P&&tab==='cuenta')render()});
+addEventListener('appinstalled',()=>{installEv=null;if(P&&tab==='cuenta')render()});
 load();
