@@ -2,7 +2,7 @@
 let P=null,C=null,tab='inicio',mode='login',prizes=[],log=[],reds=[],installEv=null;
 // Instalación como app (PWA): Android ofrece un aviso propio; en iPhone solo se explica el paso manual
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-const canInstall=()=>!standalone()&&(!!installEv||/iphone|ipad|ipod/i.test(navigator.userAgent));
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent),canInstall=()=>!standalone();
 const isAdmin=()=>P&&P.role==='admin';
 const client={
 inicio(u){const c=C,next=u.total<c.gold?c.gold:u.total<c.diamond?c.diamond:0,nextName=u.total<c.gold?'Melena Gold':'Melena Diamond',[n]=level(u,c),code='#VY-'+String(u.id).slice(0,4).toUpperCase(),first=esc((u.name||'').split(' ')[0]),q=(attr,t,k)=>`<button class="qa" ${attr}><span>${ico(k,24)}</span>${t}</button>`;
@@ -60,7 +60,8 @@ if(!r.data.session)return say('Revisa tu correo','Te enviamos un enlace para con
 tab='inicio';await load()}
 if(a==='logout'){await sb.auth.signOut();P=null;render()}
 if(a==='install'){if(installEv){installEv.prompt();await installEv.userChoice;installEv=null;render()}
-else say('Instala la app en tu iPhone','Toca el botón Compartir (el cuadro con la flecha hacia arriba) y elige “Añadir a pantalla de inicio”.')}
+else if(isIOS)say('Instala la app en tu iPhone','Abre esta página en Safari, toca el botón Compartir (el cuadro con la flecha hacia arriba) y elige “Añadir a pantalla de inicio”.');
+else say('Instala la app','Abre esta página en Chrome, toca el menú ⋮ (arriba a la derecha) y elige “Instalar app” o “Añadir a pantalla de inicio”.')}
 if(a==='bell')modal(`<h2>Actividad reciente</h2>${log.map(l=>item(esc(l.label),(l.delta>0?'+':'')+l.delta+' puntos')).join('')||none('Aún no hay movimientos.')}`);
 if(a==='scan'){modal(scanHtml());startScan()}
 if(a==='codeyes'){const c=val('code').replace(/\s/g,'');if(!c)return err('Escribe el código de tu factura.');stopScan();$('dlg').close();claim('DEVOLIA:'+c)}
